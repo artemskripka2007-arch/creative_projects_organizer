@@ -1,134 +1,95 @@
+
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
+import 'core/services/auth_repository.dart';
+import 'core/services/crash_reporting_service.dart';
 import 'core/theme/app_theme.dart';
 
-import 'screens/login_screen.dart';
-import 'screens/register_screen.dart';
-import 'screens/forgot_password_screen.dart';
-import 'screens/home_screen.dart';
-import 'screens/profile_screen.dart';
-import 'screens/change_password_screen.dart';
-import 'screens/edit_profile_screen.dart';
+import 'firebase_options.dart';
 
-void main() {
+import 'screens/home_screen.dart';
+import 'screens/login_screen.dart';
+
+// ==========================================
+// ЗАПУСК ЗАСТОСУНКУ
+// ==========================================
+
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const CreativeSpaceApp());
+
+  // Ініціалізація Firebase
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+
+  // Ініціалізація Firebase Crashlytics
+  await CrashReportingService.instance.initialize();
+
+  // Запуск застосунку
+  runApp(const CreativeOrganizerApp());
 }
 
-class CreativeSpaceApp extends StatelessWidget {
-  const CreativeSpaceApp({super.key});
+// ==========================================
+// ОСНОВНИЙ ЗАСТОСУНОК
+// ==========================================
+
+class CreativeOrganizerApp extends StatelessWidget {
+  const CreativeOrganizerApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Creative Space',
+      title: 'Creative Space — Органайзер творчих проєктів',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
-      home: const _LoginPage(),
+      home: const AuthGate(),
     );
   }
 }
 
-// -----------------------------
-// ЕКРАН АВТОРИЗАЦІЇ
-// -----------------------------
+// ==========================================
+// ПЕРЕВІРКА АВТОРИЗАЦІЇ
+// ==========================================
 
-class _LoginPage extends StatelessWidget {
-  const _LoginPage();
+class AuthGate extends StatelessWidget {
+  const AuthGate({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return LoginScreen(
-      onLogin: () {
-        _openHome(context);
-      },
-      onRegister: () {
-        Navigator.of(context)
-            .push(MaterialPageRoute(builder: (_) => const _RegisterPage()));
-      },
-      onForgotPassword: () {
-        Navigator.of(
-          context,
-        ).push(MaterialPageRoute(builder: (_) => const ForgotPasswordScreen()));
-      },
-    );
-  }
-}
+    return StreamBuilder(
+      stream: AuthRepository.instance.authStateChanges(),
+      builder: (context, snapshot) {
 
-// -----------------------------
-// ЕКРАН РЕЄСТРАЦІЇ
-// -----------------------------
+        // Помилка перевірки авторизації
+        if (snapshot.hasError) {
+          return const Scaffold(
+            body: Center(
+              child: Text(
+                'Не вдалося перевірити сеанс. '
+                'Перезапустіть застосунок.',
+              ),
+            ),
+          );
+        }
 
-class _RegisterPage extends StatelessWidget {
-  const _RegisterPage();
+        // Очікування відповіді Firebase
+        if (snapshot.connectionState ==
+            ConnectionState.waiting) {
+          return const Scaffold(
+            body: Center(
+              child: CircularProgressIndicator(),
+            ),
+          );
+        }
 
-  @override
-  Widget build(BuildContext context) {
-    return RegisterScreen(
-      onRegister: () {
-        _openHome(context);
-      },
-      onLogin: () {
-        Navigator.of(context).pop();
-      },
-    );
-  }
-}
+        // Визначення початкового екрана
+        if (snapshot.data == null) {
+          return const LoginScreen();
+        }
 
-// -----------------------------
-// ГОЛОВНИЙ ЕКРАН
-// -----------------------------
-
-class _HomePage extends StatelessWidget {
-  const _HomePage();
-
-  @override
-  Widget build(BuildContext context) {
-    return HomeScreen(
-      onProfile: () {
-        Navigator.of(context)
-            .push(MaterialPageRoute(builder: (_) => const _ProfilePage()));
+        return const HomeScreen();
       },
     );
   }
-}
-
-// -----------------------------
-// ПРОФІЛЬ КОРИСТУВАЧА
-// -----------------------------
-
-class _ProfilePage extends StatelessWidget {
-  const _ProfilePage();
-
-  @override
-  Widget build(BuildContext context) {
-    return ProfileScreen(
-      onEditProfile: () {
-        Navigator.of(context)
-            .push(MaterialPageRoute(builder: (_) => const EditProfileScreen()));
-      },
-      onChangePassword: () {
-        Navigator.of(
-          context,
-        ).push(MaterialPageRoute(builder: (_) => const ChangePasswordScreen()));
-      },
-      onLogout: () {
-        Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const _LoginPage()),
-          (route) => false,
-        );
-      },
-    );
-  }
-}
-
-// -----------------------------
-// ДЕМОНСТРАЦІЙНИЙ ВХІД
-// -----------------------------
-
-void _openHome(BuildContext context) {
-  Navigator.of(context).pushAndRemoveUntil(
-    MaterialPageRoute(builder: (_) => const _HomePage()),
-    (route) => false,
-  );
 }

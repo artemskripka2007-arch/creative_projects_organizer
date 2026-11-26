@@ -1,171 +1,107 @@
 import 'package:flutter/material.dart';
-
+import '../core/services/analytics_service.dart';
+import '../core/services/auth_repository.dart';
 import '../core/theme/app_theme.dart';
-import '../core/widgets/custom_text_field.dart';
+import '../core/utils/form_validators.dart';
+import '../core/widgets/app_text_field.dart';
+import '../core/widgets/auth_layout.dart';
 import '../core/widgets/primary_button.dart';
 
-class RegisterScreen extends StatelessWidget {
-  const RegisterScreen({
-    super.key,
-    required this.onRegister,
-    required this.onLogin,
-  });
+/// F01: реєстрація з валідацією Form і Firebase Auth.
+class RegisterScreen extends StatefulWidget {
+  const RegisterScreen({super.key});
+  @override
+  State<RegisterScreen> createState() => _RegisterScreenState();
+}
 
-  final VoidCallback onRegister;
-  final VoidCallback onLogin;
+class _RegisterScreenState extends State<RegisterScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _name = TextEditingController();
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  final _confirm = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    AnalyticsService.instance.logScreen('register').catchError((Object _) {});
+  }
+
+  @override
+  void dispose() {
+    _name.dispose(); _email.dispose(); _password.dispose(); _confirm.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_busy || !_formKey.currentState!.validate()) return;
+    setState(() { _busy = true; _error = null; });
+    try {
+      await AuthRepository.instance.signUp(
+        name: _name.text, email: _email.text, password: _password.text,
+      );
+      try { await AnalyticsService.instance.logSignUp(); } catch (_) {}
+      // Повертаємося з вкладеного маршруту реєстрації до AuthGate.
+      // Firebase авторизує нового користувача, AuthGate відкриє головний екран.
+      if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
+    } catch (error) {
+      if (mounted) setState(() => _error = readableAuthError(error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppTheme.background,
-      appBar: AppBar(
-        title: const Text(
-          'Реєстрація',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+    return AuthLayout(
+      showBack: true,
+      title: 'Створити акаунт',
+      subtitle: 'Зберігайте свої творчі ідеї в одному місці',
+      children: [
+        Form(
+          key: _formKey,
+          autovalidateMode: AutovalidateMode.onUserInteraction,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            AppTextField(label: 'Ваше ім’я', hint: 'Олена',
+              controller: _name, validator: FormValidators.name,
+              icon: Icons.person_outline_rounded,
+              textInputAction: TextInputAction.next),
+            const SizedBox(height: 17),
+            AppTextField(label: 'Електронна пошта', hint: 'olena@example.com',
+              controller: _email, validator: FormValidators.email,
+              icon: Icons.alternate_email_rounded,
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.next),
+            const SizedBox(height: 17),
+            AppTextField(label: 'Пароль', hint: 'Мінімум 8 символів',
+              controller: _password, validator: FormValidators.password,
+              icon: Icons.lock_outline_rounded, obscureText: true,
+              textInputAction: TextInputAction.next),
+            const SizedBox(height: 17),
+            AppTextField(label: 'Підтвердіть пароль', hint: 'Повторіть пароль',
+              controller: _confirm,
+              validator: (value) => FormValidators.confirmPassword(value, _password.text),
+              icon: Icons.verified_user_outlined, obscureText: true),
+            if (_error != null) ...[
+              const SizedBox(height: 14),
+              Text(_error!, style: const TextStyle(color: Colors.red)),
+            ],
+            const SizedBox(height: 26),
+            PrimaryButton(label: _busy ? 'Створення акаунта...' : 'Зареєструватися',
+              onPressed: _busy ? null : _submit),
+            if (_busy) const Padding(padding: EdgeInsets.only(top: 12),
+              child: Center(child: CircularProgressIndicator())),
+            const SizedBox(height: 18),
+            Center(child: TextButton(
+              onPressed: _busy ? null : () => Navigator.of(context).pop(),
+              child: const Text('Вже маєте акаунт? Увійти',
+                style: TextStyle(color: AppTheme.forest)),
+            )),
+          ]),
         ),
-      ),
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Container(
-                    width: 72,
-                    height: 72,
-                    decoration: BoxDecoration(
-                      color: AppTheme.paleGreen,
-                      borderRadius: BorderRadius.circular(22),
-                    ),
-                    child: const Icon(
-                      Icons.person_add_alt_1_rounded,
-                      size: 34,
-                      color: AppTheme.forest,
-                    ),
-                  ),
-
-                  const SizedBox(height: 22),
-
-                  const Text(
-                    'Створити акаунт',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: AppTheme.ink,
-                      fontSize: 28,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-
-                  const SizedBox(height: 10),
-
-                  const Text(
-                    'Приєднуйтесь до Creative Space\n'
-                    'та втілюйте свої творчі ідеї.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: AppTheme.muted,
-                      fontSize: 14,
-                      height: 1.5,
-                    ),
-                  ),
-
-                  const SizedBox(height: 32),
-
-                  const CustomTextField(
-                    label: "Ваше ім'я",
-                    hint: "Введіть ваше ім'я",
-                    prefixIcon: Icons.person_outline,
-                    keyboardType: TextInputType.name,
-                  ),
-
-                  const SizedBox(height: 18),
-
-                  const CustomTextField(
-                    label: 'Електронна пошта',
-                    hint: 'example@gmail.com',
-                    prefixIcon: Icons.email_outlined,
-                    keyboardType: TextInputType.emailAddress,
-                  ),
-
-                  const SizedBox(height: 18),
-
-                  const CustomTextField(
-                    label: 'Пароль',
-                    hint: 'Створіть пароль',
-                    prefixIcon: Icons.lock_outline,
-                    isPassword: true,
-                  ),
-
-                  const SizedBox(height: 18),
-
-                  const CustomTextField(
-                    label: 'Підтвердіть пароль',
-                    hint: 'Повторіть пароль',
-                    prefixIcon: Icons.verified_user_outlined,
-                    isPassword: true,
-                  ),
-
-                  const SizedBox(height: 14),
-
-                  const Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(Icons.info_outline, color: AppTheme.muted, size: 17),
-                      SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Для безпеки використовуйте пароль '
-                          'довжиною не менше 8 символів.',
-                          style: TextStyle(
-                            color: AppTheme.muted,
-                            fontSize: 12,
-                            height: 1.4,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 28),
-
-                  PrimaryButton(
-                    text: 'Зареєструватися',
-                    icon: Icons.arrow_forward_rounded,
-                    onPressed: onRegister,
-                  ),
-
-                  const SizedBox(height: 24),
-
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Flexible(
-                        child: Text(
-                          'Вже маєте акаунт?',
-                          style: TextStyle(color: AppTheme.muted, fontSize: 14),
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: onLogin,
-                        child: const Text(
-                          'Увійти',
-                          style: TextStyle(
-                            color: AppTheme.forest,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
+      ],
     );
   }
 }

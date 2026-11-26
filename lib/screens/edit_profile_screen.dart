@@ -1,188 +1,116 @@
 import 'package:flutter/material.dart';
-
+import '../core/services/analytics_service.dart';
+import '../core/services/auth_repository.dart';
 import '../core/theme/app_theme.dart';
-import '../core/widgets/custom_text_field.dart';
+import '../core/utils/form_validators.dart';
+import '../core/widgets/app_text_field.dart';
 import '../core/widgets/primary_button.dart';
 
+/// Дозволені HTTPS-аватари; завантаження власних файлів — тема ЛР6.
+const profileAvatarUrls = [
+  'https://api.dicebear.com/9.x/initials/png?seed=CreativeSpaceA',
+  'https://api.dicebear.com/9.x/initials/png?seed=CreativeSpaceB',
+  'https://api.dicebear.com/9.x/initials/png?seed=CreativeSpaceC',
+  'https://api.dicebear.com/9.x/initials/png?seed=CreativeSpaceD',
+];
+
 class EditProfileScreen extends StatefulWidget {
-  const EditProfileScreen({super.key});
+  const EditProfileScreen({required this.name, required this.email,
+    this.photoUrl, super.key});
+  final String name;
+  final String email;
+  final String? photoUrl;
 
   @override
   State<EditProfileScreen> createState() => _EditProfileScreenState();
 }
 
 class _EditProfileScreenState extends State<EditProfileScreen> {
-  final _nameController = TextEditingController(text: 'Олена Коваль');
-
-  final _emailController = TextEditingController(text: 'olena@example.com');
-
-  final _aboutController = TextEditingController(
-    text: 'Люблю малювати та створювати нові ідеї.',
-  );
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _name;
+  late final TextEditingController _email;
+  String? _selectedPhoto;
+  bool _busy = false;
+  String? _error;
 
   @override
-  void dispose() {
-    _nameController.dispose();
-    _emailController.dispose();
-    _aboutController.dispose();
-    super.dispose();
+  void initState() {
+    super.initState();
+    _name = TextEditingController(text: widget.name);
+    _email = TextEditingController(text: widget.email);
+    _selectedPhoto = widget.photoUrl;
   }
 
-  void _saveProfile() {
-    if (_nameController.text.trim().isEmpty ||
-        _emailController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Ім'я та email не можуть бути порожніми."),
-        ),
-      );
-      return;
-    }
+  @override
+  void dispose() { _name.dispose(); _email.dispose(); super.dispose(); }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Демонстраційний режим: дані перевірено, '
-          'але зміни не збережено.',
-        ),
-      ),
-    );
+  Future<void> _save() async {
+    if (_busy || !_formKey.currentState!.validate()) return;
+    setState(() { _busy = true; _error = null; });
+    try {
+      final verificationRequested = await AuthRepository.instance.updateProfile(
+        name: _name.text, email: _email.text, photoUrl: _selectedPhoto);
+      try { await AnalyticsService.instance.logProfileUpdated(); } catch (_) {}
+      if (mounted) Navigator.of(context).pop(verificationRequested);
+    } catch (error) {
+      if (mounted) setState(() => _error = readableAuthError(error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.background,
-      appBar: AppBar(
-        title: const Text(
-          'Редагування профілю',
-          style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
-        ),
-      ),
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 450),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 100,
-                      height: 100,
-                      decoration: BoxDecoration(
-                        color: AppTheme.paleGreen,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 4),
-                      ),
-                      child: const Icon(
-                        Icons.person_rounded,
-                        size: 55,
-                        color: AppTheme.forest,
-                      ),
-                    ),
+      appBar: AppBar(title: const Text('Редагувати профіль')),
+      body: SafeArea(child: Center(child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 500),
+        child: Form(key: _formKey,
+          autovalidateMode: AutovalidateMode.onUserInteraction,
+          child: ListView(padding: const EdgeInsets.all(24), children: [
+            Center(child: CircleAvatar(
+              radius: 43, backgroundColor: AppTheme.paleGreen,
+              backgroundImage: _selectedPhoto == null ? null : NetworkImage(_selectedPhoto!),
+              child: _selectedPhoto == null ? const Icon(Icons.person_rounded,
+                color: AppTheme.forest, size: 47) : null,
+            )),
+            const SizedBox(height: 12),
+            const Center(child: Text('Оберіть фотографію профілю')),
+            const SizedBox(height: 12),
+            Wrap(alignment: WrapAlignment.center, spacing: 12, runSpacing: 10,
+              children: [
+                for (final url in profileAvatarUrls)
+                  ChoiceChip(
+                    label: CircleAvatar(radius: 22, backgroundImage: NetworkImage(url)),
+                    selected: _selectedPhoto == url,
+                    onSelected: _busy ? null : (_) => setState(() => _selectedPhoto = url),
                   ),
-
-                  const SizedBox(height: 12),
-
-                  Center(
-                    child: TextButton.icon(
-                      onPressed: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Завантаження фотографій буде '
-                              'підключено в наступній лабораторній.',
-                            ),
-                          ),
-                        );
-                      },
-                      icon: const Icon(Icons.camera_alt_outlined),
-                      label: const Text('Змінити фотографію'),
-                      style: TextButton.styleFrom(
-                        foregroundColor: AppTheme.forest,
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 28),
-
-                  const Text(
-                    'Особисті дані',
-                    style: TextStyle(
-                      color: AppTheme.ink,
-                      fontSize: 23,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-
-                  const SizedBox(height: 8),
-
-                  const Text(
-                    'Оновіть інформацію про свій профіль.',
-                    style: TextStyle(color: AppTheme.muted, fontSize: 14),
-                  ),
-
-                  const SizedBox(height: 28),
-
-                  CustomTextField(
-                    label: "Ім'я та прізвище",
-                    hint: "Введіть ім'я",
-                    controller: _nameController,
-                    prefixIcon: Icons.person_outline,
-                    keyboardType: TextInputType.name,
-                  ),
-
-                  const SizedBox(height: 20),
-
-                  CustomTextField(
-                    label: 'Електронна пошта',
-                    hint: 'example@gmail.com',
-                    controller: _emailController,
-                    prefixIcon: Icons.email_outlined,
-                    keyboardType: TextInputType.emailAddress,
-                  ),
-
-                  const SizedBox(height: 20),
-
-                  CustomTextField(
-                    label: 'Про себе',
-                    hint: 'Розкажіть про свої творчі інтереси',
-                    controller: _aboutController,
-                    prefixIcon: Icons.edit_note_outlined,
-                  ),
-
-                  const SizedBox(height: 30),
-
-                  PrimaryButton(
-                    text: 'Зберегти зміни',
-                    icon: Icons.check_rounded,
-                    onPressed: _saveProfile,
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  SizedBox(
-                    width: double.infinity,
-                    child: TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: const Text(
-                        'Скасувати',
-                        style: TextStyle(
-                          color: AppTheme.muted,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
+                ChoiceChip(label: const Text('Без фото'),
+                  selected: _selectedPhoto == null,
+                  onSelected: _busy ? null : (_) => setState(() => _selectedPhoto = null)),
+              ]),
+            const SizedBox(height: 28),
+            AppTextField(label: 'Ім’я', hint: 'Ваше ім’я', controller: _name,
+              validator: FormValidators.name, icon: Icons.person_outline_rounded),
+            const SizedBox(height: 18),
+            AppTextField(label: 'Електронна пошта', hint: 'email@example.com',
+              controller: _email, validator: FormValidators.email,
+              icon: Icons.mail_outline_rounded,
+              keyboardType: TextInputType.emailAddress),
+            const SizedBox(height: 8),
+            const Text('Якщо змінити email, Firebase надішле лист для підтвердження нової адреси.',
+              style: TextStyle(color: AppTheme.muted, fontSize: 12)),
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              Text(_error!, style: const TextStyle(color: Colors.red)),
+            ],
+            const SizedBox(height: 28),
+            PrimaryButton(label: _busy ? 'Збереження...' : 'Зберегти профіль',
+              onPressed: _busy ? null : _save),
+            if (_busy) const Padding(padding: EdgeInsets.only(top: 12),
+              child: Center(child: CircularProgressIndicator())),
+          ])),
+      ))),
     );
   }
 }

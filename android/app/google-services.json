@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "241637182233",
+    "project_id": "creative-space-f73b3",
+    "storage_bucket": "creative-space-f73b3.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:241637182233:android:3a57d324ed7c490f781388",
+        "android_client_info": {
+          "package_name": "com.example.creative_projects_organizer"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyACrNjg-XAfdM0v_6xVka3CLy-iM1STdNI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
