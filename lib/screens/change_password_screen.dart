@@ -1,4 +1,9 @@
+import 'package:provider/provider.dart';
+
+import '../providers/auth_provider.dart';
+
 import 'package:flutter/material.dart';
+
 import '../core/services/auth_repository.dart';
 import '../core/theme/app_theme.dart';
 import '../core/utils/form_validators.dart';
@@ -22,7 +27,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
 
   @override
   void dispose() {
-    _current.dispose(); _next.dispose(); _confirm.dispose(); super.dispose();
+    _current.dispose();
+    _next.dispose();
+    _confirm.dispose();
+    super.dispose();
   }
 
   Future<void> _submit() async {
@@ -31,13 +39,19 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       setState(() => _error = 'Новий пароль повинен відрізнятися від старого.');
       return;
     }
-    setState(() { _busy = true; _error = null; });
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
     try {
-      await AuthRepository.instance.changePassword(
-        currentPassword: _current.text, newPassword: _next.text);
+      await context.read<AuthProvider>().changePassword(
+        currentPassword: _current.text,
+        newPassword: _next.text,
+      );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Пароль успішно змінено у Firebase.')));
+        const SnackBar(content: Text('Пароль успішно змінено у Firebase.')),
+      );
       Navigator.of(context).pop();
     } catch (error) {
       if (mounted) setState(() => _error = readableAuthError(error));
@@ -50,38 +64,69 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Змінити пароль')),
-      body: SafeArea(child: Center(child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 500),
-        child: Form(key: _formKey,
-          autovalidateMode: AutovalidateMode.onUserInteraction,
-          child: ListView(padding: const EdgeInsets.all(24), children: [
-            const SizedBox(height: 12),
-            AppTextField(label: 'Поточний пароль', hint: 'Введіть поточний пароль',
-              controller: _current, validator: FormValidators.requiredPassword,
-              obscureText: true, icon: Icons.lock_outline_rounded),
-            const SizedBox(height: 18),
-            AppTextField(label: 'Новий пароль', hint: 'Мінімум 8 символів',
-              controller: _next, validator: FormValidators.password,
-              obscureText: true, icon: Icons.lock_reset_rounded),
-            const SizedBox(height: 18),
-            AppTextField(label: 'Підтвердіть пароль', hint: 'Повторіть новий пароль',
-              controller: _confirm,
-              validator: (value) => FormValidators.confirmPassword(value, _next.text),
-              obscureText: true, icon: Icons.verified_user_outlined),
-            const SizedBox(height: 15),
-            const Text('Мінімум 8 символів. Поточний пароль потрібен для підтвердження особи.',
-              style: TextStyle(color: AppTheme.muted, fontSize: 12)),
-            if (_error != null) ...[
-              const SizedBox(height: 12),
-              Text(_error!, style: const TextStyle(color: Colors.red)),
-            ],
-            const SizedBox(height: 25),
-            PrimaryButton(label: _busy ? 'Оновлення...' : 'Оновити пароль',
-              onPressed: _busy ? null : _submit),
-            if (_busy) const Padding(padding: EdgeInsets.only(top: 12),
-              child: Center(child: CircularProgressIndicator())),
-          ])),
-      ))),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 500),
+            child: Form(
+              key: _formKey,
+              autovalidateMode: AutovalidateMode.onUserInteraction,
+              child: ListView(
+                padding: const EdgeInsets.all(24),
+                children: [
+                  const SizedBox(height: 12),
+                  AppTextField(
+                    label: 'Поточний пароль',
+                    hint: 'Введіть поточний пароль',
+                    controller: _current,
+                    validator: FormValidators.requiredPassword,
+                    obscureText: true,
+                    icon: Icons.lock_outline_rounded,
+                  ),
+                  const SizedBox(height: 18),
+                  AppTextField(
+                    label: 'Новий пароль',
+                    hint: 'Мінімум 8 символів',
+                    controller: _next,
+                    validator: FormValidators.password,
+                    obscureText: true,
+                    icon: Icons.lock_reset_rounded,
+                  ),
+                  const SizedBox(height: 18),
+                  AppTextField(
+                    label: 'Підтвердіть пароль',
+                    hint: 'Повторіть новий пароль',
+                    controller: _confirm,
+                    validator: (value) =>
+                        FormValidators.confirmPassword(value, _next.text),
+                    obscureText: true,
+                    icon: Icons.verified_user_outlined,
+                  ),
+                  const SizedBox(height: 15),
+                  const Text(
+                    'Мінімум 8 символів. Поточний пароль потрібен для підтвердження особи.',
+                    style: TextStyle(color: AppTheme.muted, fontSize: 12),
+                  ),
+                  if (_error != null) ...[
+                    const SizedBox(height: 12),
+                    Text(_error!, style: const TextStyle(color: Colors.red)),
+                  ],
+                  const SizedBox(height: 25),
+                  PrimaryButton(
+                    label: _busy ? 'Оновлення...' : 'Оновити пароль',
+                    onPressed: _busy ? null : _submit,
+                  ),
+                  if (_busy)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 12),
+                      child: Center(child: CircularProgressIndicator()),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

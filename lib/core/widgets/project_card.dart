@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../theme/app_theme.dart';
 
 /// Демонстраційна картка творчого проєкту.
@@ -60,7 +61,10 @@ class ProjectCard extends StatelessWidget {
                     const SizedBox(height: 5),
                     Text(
                       subtitle,
-                      style: const TextStyle(fontSize: 12, color: AppTheme.muted),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppTheme.muted,
+                      ),
                     ),
                     const SizedBox(height: 10),
                     ClipRRect(

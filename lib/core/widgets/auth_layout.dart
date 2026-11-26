@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../theme/app_theme.dart';
 
 /// Спільне оформлення екранів входу, реєстрації та відновлення доступу.
@@ -44,8 +45,11 @@ class AuthLayout extends StatelessWidget {
                       color: AppTheme.forest,
                       borderRadius: BorderRadius.circular(19),
                     ),
-                    child: const Icon(Icons.auto_awesome_rounded,
-                        size: 31, color: Colors.white),
+                    child: const Icon(
+                      Icons.auto_awesome_rounded,
+                      size: 31,
+                      color: Colors.white,
+                    ),
                   ),
                   const SizedBox(height: 26),
                   Text(

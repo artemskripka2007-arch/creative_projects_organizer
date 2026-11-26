@@ -1,4 +1,5 @@
 import 'dart:ui' as ui;
+
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 
@@ -6,10 +7,11 @@ class CrashReportingService {
   CrashReportingService._();
   static final CrashReportingService instance = CrashReportingService._();
 
-  bool get isSupported => !kIsWeb &&
+  bool get isSupported =>
+      !kIsWeb &&
       (defaultTargetPlatform == TargetPlatform.android ||
-       defaultTargetPlatform == TargetPlatform.iOS ||
-       defaultTargetPlatform == TargetPlatform.macOS);
+          defaultTargetPlatform == TargetPlatform.iOS ||
+          defaultTargetPlatform == TargetPlatform.macOS);
 
   Future<void> initialize() async {
     if (!isSupported) return;

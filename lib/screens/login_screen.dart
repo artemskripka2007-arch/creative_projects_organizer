@@ -1,4 +1,9 @@
+import 'package:provider/provider.dart';
+
+import '../providers/auth_provider.dart';
+
 import 'package:flutter/material.dart';
+
 import '../core/services/analytics_service.dart';
 import '../core/services/auth_repository.dart';
 import '../core/theme/app_theme.dart';
@@ -38,10 +43,18 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _submit() async {
     if (_busy || !_formKey.currentState!.validate()) return;
-    setState(() { _busy = true; _error = null; });
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
     try {
-      await AuthRepository.instance.signIn(email: _email.text, password: _password.text);
-      try { await AnalyticsService.instance.logLogin(); } catch (_) {}
+      await context.read<AuthProvider>().signIn(
+        email: _email.text,
+        password: _password.text,
+      );
+      try {
+        await AnalyticsService.instance.logLogin();
+      } catch (_) {}
       // AuthGate автоматично відкриє HomeScreen після зміни стану Firebase.
     } catch (error) {
       if (mounted) setState(() => _error = readableAuthError(error));
@@ -63,24 +76,33 @@ class _LoginScreenState extends State<LoginScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               AppTextField(
-                label: 'Електронна пошта', hint: 'art@example.com',
-                controller: _email, validator: FormValidators.email,
+                label: 'Електронна пошта',
+                hint: 'art@example.com',
+                controller: _email,
+                validator: FormValidators.email,
                 icon: Icons.alternate_email_rounded,
                 keyboardType: TextInputType.emailAddress,
                 textInputAction: TextInputAction.next,
               ),
               const SizedBox(height: 18),
               AppTextField(
-                label: 'Пароль', hint: 'Введіть пароль',
-                controller: _password, validator: FormValidators.requiredPassword,
-                icon: Icons.lock_outline_rounded, obscureText: true,
+                label: 'Пароль',
+                hint: 'Введіть пароль',
+                controller: _password,
+                validator: FormValidators.requiredPassword,
+                icon: Icons.lock_outline_rounded,
+                obscureText: true,
               ),
               Align(
                 alignment: Alignment.centerRight,
                 child: TextButton(
-                  onPressed: _busy ? null : () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(builder: (_) => const ForgotPasswordScreen()),
-                  ),
+                  onPressed: _busy
+                      ? null
+                      : () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const ForgotPasswordScreen(),
+                          ),
+                        ),
                   child: const Text('Забули пароль?'),
                 ),
               ),
@@ -89,23 +111,37 @@ class _LoginScreenState extends State<LoginScreen> {
                 const SizedBox(height: 12),
               ],
               const SizedBox(height: 15),
-              PrimaryButton(label: _busy ? 'Виконується вхід...' : 'Увійти',
-                onPressed: _busy ? null : _submit),
-              if (_busy) const Padding(
-                padding: EdgeInsets.only(top: 12),
-                child: Center(child: CircularProgressIndicator()),
+              PrimaryButton(
+                label: _busy ? 'Виконується вхід...' : 'Увійти',
+                onPressed: _busy ? null : _submit,
               ),
-              const SizedBox(height: 22),
-              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                const Flexible(child: Text('Немає акаунта?',
-                  style: TextStyle(color: AppTheme.muted))),
-                TextButton(
-                  onPressed: _busy ? null : () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(builder: (_) => const RegisterScreen()),
-                  ),
-                  child: const Text('Зареєструватися'),
+              if (_busy)
+                const Padding(
+                  padding: EdgeInsets.only(top: 12),
+                  child: Center(child: CircularProgressIndicator()),
                 ),
-              ]),
+              const SizedBox(height: 22),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Flexible(
+                    child: Text(
+                      'Немає акаунта?',
+                      style: TextStyle(color: AppTheme.muted),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _busy
+                        ? null
+                        : () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const RegisterScreen(),
+                            ),
+                          ),
+                    child: const Text('Зареєструватися'),
+                  ),
+                ],
+              ),
             ],
           ),
         ),

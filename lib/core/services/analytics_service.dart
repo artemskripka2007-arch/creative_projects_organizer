@@ -13,11 +13,10 @@ class AnalyticsService {
       _analytics.logScreenView(screenName: screenName);
 
   Future<void> logTab(String tabName) => _analytics.logEvent(
-        name: 'creative_tab_opened',
-        parameters: {'tab_name': tabName},
-      );
+    name: 'creative_tab_opened',
+    parameters: {'tab_name': tabName},
+  );
 
-  Future<void> logProfileUpdated() => _analytics.logEvent(
-        name: 'creative_profile_updated',
-      );
+  Future<void> logProfileUpdated() =>
+      _analytics.logEvent(name: 'creative_profile_updated');
 }

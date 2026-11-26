@@ -1,38 +1,39 @@
+import 'providers/settings_provider.dart';
+import 'core/services/settings_storage.dart';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import 'core/services/auth_repository.dart';
 import 'core/services/crash_reporting_service.dart';
 import 'core/theme/app_theme.dart';
-
 import 'firebase_options.dart';
-
+import 'providers/auth_provider.dart';
+import 'providers/projects_provider.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
-
-// ==========================================
-// ЗАПУСК ЗАСТОСУНКУ
-// ==========================================
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Ініціалізація Firebase
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
-  // Ініціалізація Firebase Crashlytics
   await CrashReportingService.instance.initialize();
 
-  // Запуск застосунку
-  runApp(const CreativeOrganizerApp());
-}
+  final settingsStorage = await SettingsStorage.initialize();
 
-// ==========================================
-// ОСНОВНИЙ ЗАСТОСУНОК
-// ==========================================
+  runApp(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(
+          create: (_) => SettingsProvider(settingsStorage),
+        ),
+        ChangeNotifierProvider(create: (_) => AuthProvider()),
+      ],
+      child: const CreativeOrganizerApp(),
+    ),
+  );
+}
 
 class CreativeOrganizerApp extends StatelessWidget {
   const CreativeOrganizerApp({super.key});
@@ -48,47 +49,28 @@ class CreativeOrganizerApp extends StatelessWidget {
   }
 }
 
-// ==========================================
-// ПЕРЕВІРКА АВТОРИЗАЦІЇ
-// ==========================================
-
 class AuthGate extends StatelessWidget {
   const AuthGate({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder(
-      stream: AuthRepository.instance.authStateChanges(),
-      builder: (context, snapshot) {
-
-        // Помилка перевірки авторизації
-        if (snapshot.hasError) {
+    return Consumer<AuthProvider>(
+      builder: (context, auth, child) {
+        if (auth.isInitializing) {
           return const Scaffold(
-            body: Center(
-              child: Text(
-                'Не вдалося перевірити сеанс. '
-                'Перезапустіть застосунок.',
-              ),
-            ),
+            body: Center(child: CircularProgressIndicator()),
           );
         }
 
-        // Очікування відповіді Firebase
-        if (snapshot.connectionState ==
-            ConnectionState.waiting) {
-          return const Scaffold(
-            body: Center(
-              child: CircularProgressIndicator(),
-            ),
-          );
-        }
-
-        // Визначення початкового екрана
-        if (snapshot.data == null) {
+        if (!auth.isAuthenticated) {
           return const LoginScreen();
         }
 
-        return const HomeScreen();
+        return ChangeNotifierProvider(
+          key: ValueKey(auth.user!.uid),
+          create: (_) => ProjectsProvider(),
+          child: const HomeScreen(),
+        );
       },
     );
   }

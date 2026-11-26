@@ -1,5 +1,13 @@
+import 'project_details_screen.dart';
+import '../providers/projects_provider.dart';
+import 'projects_screen.dart';
+
+import 'package:provider/provider.dart';
+
+import '../providers/auth_provider.dart';
+
 import 'package:flutter/material.dart';
-import '../core/services/auth_repository.dart';
+
 import '../core/services/analytics_service.dart';
 import '../core/theme/app_theme.dart';
 import '../core/widgets/project_card.dart';
@@ -34,13 +42,12 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_loggingOut) return;
     setState(() => _loggingOut = true);
     try {
-      await AuthRepository.instance.signOut();
+      await context.read<AuthProvider>().signOut();
       // AuthGate самостійно поверне користувача до входу.
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('Не вдалося вийти: $error'),
-      ));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Не вдалося вийти: $error')));
       }
     } finally {
       if (mounted) setState(() => _loggingOut = false);
@@ -51,7 +58,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final pages = [
       DashboardTab(onOpenProjects: () => _selectTab(1)),
-      const ProjectsTab(),
+      const ProjectsScreen(),
       const DeadlinesTab(),
       ProfileScreen(onLogout: _logout),
     ];
@@ -95,7 +102,11 @@ class _HomeScreenState extends State<HomeScreen> {
                         backgroundColor: Colors.white,
                         leading: const Padding(
                           padding: EdgeInsets.symmetric(vertical: 18),
-                          child: Icon(Icons.auto_awesome, color: AppTheme.forest, size: 30),
+                          child: Icon(
+                            Icons.auto_awesome,
+                            color: AppTheme.forest,
+                            size: 30,
+                          ),
                         ),
                         destinations: const [
                           NavigationRailDestination(
@@ -146,12 +157,18 @@ class DashboardTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final provider = context.watch<ProjectsProvider>();
+    final activeProjects = provider.projects
+        .where((p) => !p.isCompleted)
+        .toList();
+
     return _PageContainer(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _Header(
-            title: 'Привіт, ${AuthRepository.instance.currentUser?.displayName?.split(' ').first ?? 'творчець'}!',
+            title:
+                'Привіт, ${context.watch<AuthProvider>().user?.displayName?.split(' ').first ?? 'творчець'}!',
             subtitle: 'Натхнення починається з плану',
           ),
           const SizedBox(height: 22),
@@ -198,11 +215,17 @@ class DashboardTab extends StatelessWidget {
           const SizedBox(height: 22),
           const Row(
             children: [
-              Expanded(child: _MetricCard(number: '3', label: 'Проєкти')),
+              Expanded(
+                child: _MetricCard(number: '3', label: 'Проєкти'),
+              ),
               SizedBox(width: 10),
-              Expanded(child: _MetricCard(number: '7/12', label: 'Етапи')),
+              Expanded(
+                child: _MetricCard(number: '7/12', label: 'Етапи'),
+              ),
               SizedBox(width: 10),
-              Expanded(child: _MetricCard(number: '2', label: 'На тижні')),
+              Expanded(
+                child: _MetricCard(number: '2', label: 'На тижні'),
+              ),
             ],
           ),
           const SizedBox(height: 27),
@@ -219,74 +242,47 @@ class DashboardTab extends StatelessWidget {
                   ),
                 ),
               ),
-              TextButton(onPressed: onOpenProjects, child: const Text('Усі проєкти')),
+              TextButton(
+                onPressed: onOpenProjects,
+                child: const Text('Усі проєкти'),
+              ),
             ],
           ),
           const SizedBox(height: 10),
-          ProjectCard(
-            title: 'Акварельний постер',
-            subtitle: '4 із 6 етапів · до 12 листопада',
-            progress: 4 / 6,
-            icon: Icons.brush_outlined,
-            onTap: onOpenProjects,
-          ),
+          if (activeProjects.isEmpty) const Text('Немає активних проєктів'),
+
+          ...activeProjects
+              .take(3)
+              .map(
+                (project) => Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: ProjectCard(
+                    title: project.title,
+                    subtitle:
+                        '${project.completedStages} із '
+                        '${project.stages.length} етапів · '
+                        'до ${project.deadline.day}.'
+                        '${project.deadline.month}',
+                    progress: project.progress,
+                    icon: Icons.palette_outlined,
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => ProjectDetailsScreen(
+                            projectId: project.id,
+                            projectsProvider: provider,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
           const SizedBox(height: 12),
           const Text(
-            'Дані демонстраційні. Збереження проєктів буде додано в наступних роботах.',
+            'Плануй, створюй та відстежуй свої творчі проєкти.',
             style: TextStyle(color: AppTheme.muted, fontSize: 12, height: 1.4),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class ProjectsTab extends StatelessWidget {
-  const ProjectsTab({super.key});
-
-  void _showDemo(BuildContext context) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Демонстраційний режим: керування проєктами буде додано пізніше.')),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return _PageContainer(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const _Header(title: 'Мої проєкти', subtitle: 'Усі творчі ідеї в одному місці'),
-          const SizedBox(height: 22),
-          ProjectCard(
-            title: 'Акварельний постер',
-            subtitle: 'Ілюстрація · 4 із 6 етапів',
-            progress: 4 / 6,
-            icon: Icons.brush_outlined,
-            onTap: () => _showDemo(context),
-          ),
-          ProjectCard(
-            title: 'Керамічна чашка',
-            subtitle: 'Кераміка · 2 із 4 етапів',
-            progress: 0.5,
-            icon: Icons.local_cafe_outlined,
-            onTap: () => _showDemo(context),
-          ),
-          ProjectCard(
-            title: 'Фотоальбом',
-            subtitle: 'Фотографія · завершено',
-            progress: 1,
-            icon: Icons.photo_library_outlined,
-            onTap: () => _showDemo(context),
-          ),
-          const SizedBox(height: 14),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: () => _showDemo(context),
-              icon: const Icon(Icons.add_rounded),
-              label: const Text('Новий проєкт'),
-            ),
           ),
         ],
       ),
@@ -297,28 +293,79 @@ class ProjectsTab extends StatelessWidget {
 class DeadlinesTab extends StatelessWidget {
   const DeadlinesTab({super.key});
 
+  String formatDate(DateTime date) =>
+      '${date.day.toString().padLeft(2, '0')}.'
+      '${date.month.toString().padLeft(2, '0')}.'
+      '${date.year}';
+
   @override
   Widget build(BuildContext context) {
+    final provider = context.watch<ProjectsProvider>();
+
+    final deadlines =
+        <({DateTime date, String title, String project, String projectId})>[];
+
+    for (final project in provider.projects) {
+      if (!project.isCompleted) {
+        deadlines.add((
+          date: project.deadline,
+          title: 'Завершити проєкт',
+          project: project.title,
+          projectId: project.id,
+        ));
+      }
+
+      for (final stage in project.stages) {
+        if (!stage.isCompleted) {
+          deadlines.add((
+            date: stage.dueDate,
+            title: stage.title,
+            project: project.title,
+            projectId: project.id,
+          ));
+        }
+      }
+    }
+
+    deadlines.sort((a, b) => a.date.compareTo(b.date));
+
     return _PageContainer(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const _Header(title: 'Мої строки', subtitle: 'Найближчі етапи та дедлайни'),
+          const _Header(
+            title: 'Мої строки',
+            subtitle: 'Найближчі етапи та дедлайни',
+          ),
           const SizedBox(height: 22),
-          const _DeadlineCard(
-            date: '10 листопада 2026',
-            title: 'Додати деталі',
-            project: 'Акварельний постер',
+
+          if (deadlines.isEmpty)
+            const Center(child: Text('Немає незавершених завдань')),
+
+          ...deadlines.map(
+            (item) => Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(18),
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => ProjectDetailsScreen(
+                        projectId: item.projectId,
+                        projectsProvider: provider,
+                      ),
+                    ),
+                  );
+                },
+                child: _DeadlineCard(
+                  date: formatDate(item.date),
+                  title: item.title,
+                  project: item.project,
+                ),
+              ),
+            ),
           ),
-          const SizedBox(height: 12),
-          const _DeadlineCard(
-            date: '12 листопада 2026',
-            title: 'Завершити акварельний постер',
-            project: 'Акварельний постер',
-          ),
-          const SizedBox(height: 16),
-          const Text('Дати та події наведені як приклад.',
-              style: TextStyle(color: AppTheme.muted, fontSize: 12)),
         ],
       ),
     );
@@ -353,15 +400,19 @@ class _Header extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title,
-            style: const TextStyle(
-              fontSize: 27,
-              fontWeight: FontWeight.w900,
-              color: AppTheme.ink,
-            )),
+        Text(
+          title,
+          style: const TextStyle(
+            fontSize: 27,
+            fontWeight: FontWeight.w900,
+            color: AppTheme.ink,
+          ),
+        ),
         const SizedBox(height: 6),
-        Text(subtitle,
-            style: const TextStyle(fontSize: 14, color: AppTheme.muted)),
+        Text(
+          subtitle,
+          style: const TextStyle(fontSize: 14, color: AppTheme.muted),
+        ),
       ],
     );
   }
@@ -382,15 +433,20 @@ class _MetricCard extends StatelessWidget {
       ),
       child: Column(
         children: [
-          Text(number,
-              style: const TextStyle(
-                  color: AppTheme.forest,
-                  fontSize: 24,
-                  fontWeight: FontWeight.w900)),
+          Text(
+            number,
+            style: const TextStyle(
+              color: AppTheme.forest,
+              fontSize: 24,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
           const SizedBox(height: 3),
-          Text(label,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: AppTheme.ink, fontSize: 12)),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: AppTheme.ink, fontSize: 12),
+          ),
         ],
       ),
     );
@@ -398,7 +454,11 @@ class _MetricCard extends StatelessWidget {
 }
 
 class _DeadlineCard extends StatelessWidget {
-  const _DeadlineCard({required this.date, required this.title, required this.project});
+  const _DeadlineCard({
+    required this.date,
+    required this.title,
+    required this.project,
+  });
   final String date;
   final String title;
   final String project;
@@ -414,26 +474,38 @@ class _DeadlineCard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const Icon(Icons.event_available_outlined, color: AppTheme.forest, size: 30),
+          const Icon(
+            Icons.event_available_outlined,
+            color: AppTheme.forest,
+            size: 30,
+          ),
           const SizedBox(width: 15),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(date,
-                    style: const TextStyle(
-                        color: AppTheme.forest,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700)),
+                Text(
+                  date,
+                  style: const TextStyle(
+                    color: AppTheme.forest,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
                 const SizedBox(height: 5),
-                Text(title,
-                    style: const TextStyle(
-                        color: AppTheme.ink,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800)),
+                Text(
+                  title,
+                  style: const TextStyle(
+                    color: AppTheme.ink,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
                 const SizedBox(height: 3),
-                Text(project,
-                    style: const TextStyle(color: AppTheme.muted, fontSize: 12)),
+                Text(
+                  project,
+                  style: const TextStyle(color: AppTheme.muted, fontSize: 12),
+                ),
               ],
             ),
           ),
