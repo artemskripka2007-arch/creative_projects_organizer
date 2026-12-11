@@ -9,6 +9,10 @@ plugins {
 }
 
 android {
+    buildFeatures {
+        resValues = true
+    }
+
     namespace = "com.example.creative_projects_organizer"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
@@ -31,6 +35,20 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+    }
+
+    flavorDimensions += "environment"
+
+    productFlavors {
+        create("dev") {
+            dimension = "environment"
+            resValue("string", "app_name", "Creative Space DEV")
+        }
+
+        create("prod") {
+            dimension = "environment"
+            resValue("string", "app_name", "Creative Space")
+        }
     }
 
     buildTypes {

@@ -1,3 +1,5 @@
+import 'core/services/environment.dart';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/services/supabase_config.dart';
@@ -50,10 +52,22 @@ class CreativeOrganizerApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Creative Space — Органайзер творчих проєктів',
+      title: Environment.appName,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       home: const AuthGate(),
+      builder: (context, child) {
+        final content = child ?? const SizedBox.shrink();
+
+        if (!Environment.isDev) return content;
+
+        return Banner(
+          message: 'DEV',
+          location: BannerLocation.topEnd,
+          color: Colors.deepOrange,
+          child: content,
+        );
+      },
     );
   }
 }
