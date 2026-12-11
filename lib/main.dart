@@ -1,3 +1,7 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'core/services/supabase_config.dart';
+import 'repositories/projects_repository.dart';
 import 'providers/settings_provider.dart';
 import 'core/services/settings_storage.dart';
 
@@ -15,6 +19,11 @@ import 'screens/login_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  await Supabase.initialize(
+    url: SupabaseConfig.url,
+    publishableKey: SupabaseConfig.publishableKey,
+  );
 
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
@@ -68,8 +77,32 @@ class AuthGate extends StatelessWidget {
 
         return ChangeNotifierProvider(
           key: ValueKey(auth.user!.uid),
-          create: (_) => ProjectsProvider(),
-          child: const HomeScreen(),
+          create: (_) =>
+              ProjectsProvider(repository: ProjectsRepository(auth.user!.uid)),
+          child: Consumer<ProjectsProvider>(
+            builder: (context, projects, child) {
+              if (projects.isLoading) {
+                return const Scaffold(
+                  body: Center(child: CircularProgressIndicator()),
+                );
+              }
+
+              if (projects.syncError != null) {
+                return Scaffold(
+                  body: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        'Помилка синхронізації: \${projects.syncError}',
+                      ),
+                    ),
+                  ),
+                );
+              }
+
+              return const HomeScreen();
+            },
+          ),
         );
       },
     );

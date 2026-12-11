@@ -1,3 +1,7 @@
+import 'package:image_picker/image_picker.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+
+import '../repositories/storage_repository.dart';
 import '../providers/settings_provider.dart';
 
 import 'package:flutter/material.dart';
@@ -50,6 +54,43 @@ class ProjectDetailsScreen extends StatelessWidget {
           ),
         ) ??
         false;
+  }
+
+  Future<void> _uploadImage(
+    BuildContext context,
+    ProjectsProvider provider,
+  ) async {
+    try {
+      final image = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 80,
+        maxWidth: 1600,
+      );
+
+      if (image == null || !context.mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Завантаження зображення...')),
+      );
+
+      final url = await StorageRepository().uploadImage(image);
+
+      if (!context.mounted) return;
+
+      final project = provider.findById(projectId);
+      if (project == null) return;
+
+      provider.updateProject(project.copyWith(imageUrl: url));
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Зображення завантажено')));
+    } catch (error) {
+      if (!context.mounted) return;
+
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Помилка: $error')));
+    }
   }
 
   @override
@@ -105,6 +146,32 @@ class ProjectDetailsScreen extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.all(22),
                 children: [
+                  if (project.imageUrl != null)
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: CachedNetworkImage(
+                        imageUrl: project.imageUrl!,
+                        height: 200,
+                        width: double.infinity,
+                        fit: BoxFit.cover,
+                        placeholder: (_, _) =>
+                            const Center(child: CircularProgressIndicator()),
+                        errorWidget: (_, _, _) =>
+                            const Icon(Icons.broken_image),
+                      ),
+                    ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: () => _uploadImage(context, provider),
+                    icon: const Icon(Icons.add_photo_alternate_outlined),
+                    label: Text(
+                      project.imageUrl == null
+                          ? 'Додати зображення'
+                          : 'Змінити зображення',
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
                   Card(
                     child: Padding(
                       padding: const EdgeInsets.all(20),

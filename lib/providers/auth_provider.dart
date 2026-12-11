@@ -1,3 +1,5 @@
+import '../repositories/profile_repository.dart';
+
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
@@ -26,6 +28,9 @@ class AuthProvider extends ChangeNotifier {
     _subscription = FirebaseAuth.instance.userChanges().listen(
       (user) {
         _user = user;
+        if (user != null) {
+          unawaited(_syncProfile(user));
+        }
         _isInitializing = false;
         _notify();
       },
@@ -35,6 +40,14 @@ class AuthProvider extends ChangeNotifier {
         _notify();
       },
     );
+  }
+
+  Future<void> _syncProfile(User user) async {
+    try {
+      await ProfileRepository().saveProfile(user);
+    } catch (error) {
+      debugPrint('Profile synchronization failed: $error');
+    }
   }
 
   void _notify() {
@@ -51,6 +64,9 @@ class AuthProvider extends ChangeNotifier {
     try {
       final result = await action();
       _user = _repository.currentUser;
+      if (_user != null) {
+        unawaited(_syncProfile(_user!));
+      }
       return result;
     } catch (error) {
       _error = readableAuthError(error);

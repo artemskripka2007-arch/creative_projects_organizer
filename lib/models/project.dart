@@ -5,6 +5,7 @@ class Project {
   final String id;
   final String title;
   final String description;
+  final String? imageUrl;
   final String category;
   final DateTime deadline;
   final List<ProjectStage> stages;
@@ -14,6 +15,7 @@ class Project {
     required this.id,
     required this.title,
     required this.description,
+    this.imageUrl,
     required this.category,
     required this.deadline,
     List<ProjectStage> stages = const [],
@@ -36,6 +38,7 @@ class Project {
   Project copyWith({
     String? title,
     String? description,
+    String? imageUrl,
     String? category,
     DateTime? deadline,
     List<ProjectStage>? stages,
@@ -45,6 +48,7 @@ class Project {
       id: id,
       title: title ?? this.title,
       description: description ?? this.description,
+      imageUrl: imageUrl ?? this.imageUrl,
       category: category ?? this.category,
       deadline: deadline ?? this.deadline,
       stages: stages ?? this.stages,

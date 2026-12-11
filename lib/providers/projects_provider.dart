@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import '../repositories/projects_repository.dart';
+
 import 'package:flutter/foundation.dart';
 
 import '../models/project.dart';
@@ -16,8 +20,69 @@ class ProjectsProvider extends ChangeNotifier {
 
   String newId() => '${DateTime.now().microsecondsSinceEpoch}_${_counter++}';
 
-  ProjectsProvider() {
-    loadDemoData();
+  final ProjectsRepository? repository;
+  StreamSubscription<List<Project>>? _subscription;
+  bool _disposed = false;
+  bool isLoading = false;
+  String? syncError;
+
+  ProjectsProvider({this.repository}) {
+    if (repository == null) {
+      loadDemoData();
+    } else {
+      isLoading = true;
+
+      _subscription = repository!.watchProjects().listen(
+        (items) {
+          if (_disposed) return;
+
+          _projects
+            ..clear()
+            ..addAll(items);
+
+          if (!categories.contains(_category)) {
+            _category = 'Усі';
+          }
+
+          isLoading = false;
+          syncError = null;
+          notifyListeners();
+        },
+        onError: (Object error) {
+          if (_disposed) return;
+          isLoading = false;
+          syncError = error.toString();
+          notifyListeners();
+        },
+      );
+    }
+  }
+
+  Future<void> _saveToCloud(Project project) async {
+    try {
+      await repository?.saveProject(project);
+    } catch (error) {
+      if (_disposed) return;
+      syncError = error.toString();
+      notifyListeners();
+    }
+  }
+
+  Future<void> _deleteFromCloud(String id) async {
+    try {
+      await repository?.deleteProject(id);
+    } catch (error) {
+      if (_disposed) return;
+      syncError = error.toString();
+      notifyListeners();
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _subscription?.cancel();
+    super.dispose();
   }
 
   List<Project> get projects => List.unmodifiable(_projects);
@@ -122,6 +187,7 @@ class ProjectsProvider extends ChangeNotifier {
 
   void addProject(Project project) {
     _projects.add(project);
+    unawaited(_saveToCloud(project));
     notifyListeners();
   }
 
@@ -131,6 +197,7 @@ class ProjectsProvider extends ChangeNotifier {
     if (index == -1) return;
 
     _projects[index] = project;
+    unawaited(_saveToCloud(project));
 
     if (!categories.contains(_category)) {
       _category = 'Усі';
@@ -141,6 +208,7 @@ class ProjectsProvider extends ChangeNotifier {
 
   void deleteProject(String id) {
     _projects.removeWhere((p) => p.id == id);
+    unawaited(_deleteFromCloud(id));
 
     if (!categories.contains(_category)) {
       _category = 'Усі';
